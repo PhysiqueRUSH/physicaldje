@@ -9,7 +9,7 @@
 </style>
 </head>
 <body>
-<header><div><div class="eyebrow">Préparation physique personnelle</div><h1>physical<span>dje</span></h1><small>84 jours • 12 semaines • v1.1.0</small></div><button id="settingsBtn" aria-label="Réglages">⚙ Réglages</button></header>
+<header><div><div class="eyebrow">Préparation physique personnelle</div><h1>physical<span>dje</span></h1><small>84 jours • 12 semaines • v1.1.1</small></div><button id="settingsBtn" aria-label="Réglages">⚙ Réglages</button></header>
 <main>
 <div id="storageWarning" class="warn" role="alert"></div>
 <section class="panel summary" aria-label="Progression">
@@ -49,7 +49,7 @@ group('delt','Deltoïdes moyens',[['lat','Élévations latérales'],['high','Hig
 group('calf','Mollets',[['calf','Calf raises']]),
 group('abs','Abdominaux',[['plank','Plank slide out'],['crunch','KB crunchs']])
 ];
-function cardio(id,name,unit,detail){catalog[id]={id,name,group:'Cardio / judo',kind:'cardio',unit,detail}}
+function cardio(id,name,unit,detail){catalog[id]={id,name,group:id==='judo'?'Judo':'Endurance',kind:'cardio',unit,detail}}
 cardio('tabata','Tabata Assault-Bike / KB Cleans unilatéraux','Répétitions','20″ effort / 10″ repos × 8 : alternance Assault-Bike et cleans unilatéraux. Utilise un indicateur constant pour suivre tes progrès.');
 cardio('judo','Judo','Randoris','Entraînement judo : renseigne un nombre de randoris, une durée ou un autre indicateur.');
 cardio('circuit','Circuit 1 heure','Répétitions','60″ effort / 30″ récupération × 10 pour chacun des 4 ateliers : Farmer Carry / SLED push / A-B Arms / Burpees. Total : 40 intervalles, 60 minutes.');
@@ -130,7 +130,7 @@ function metricFields(id,r){const c=catalog[id];const max=r.mode==='max';return 
  '<label>Performance<input data-field="value" type="number" min="0" step="any" inputmode="decimal" value="'+ESC(r.value??'')+'" placeholder="Nombre"></label><label>Unité<select data-field="unit">'+units.map(u=>'<option '+(r.unit===u?'selected':'')+'>'+ESC(u)+'</option>').join('')+'</select></label>'+(r.unit==='Autre'?'<label class="wide">Nom de l’indicateur<input data-field="custom" maxlength="60" value="'+ESC(r.custom)+'" placeholder="Ex. points"></label>':''))+'</div>'}
 function estimate(card,r){const e=card.querySelector('[data-estimate]');if(e){const v=maxOf(r);e.textContent=v===null?'1RM estimé : —':'1RM estimé : '+fmt(v)+' kg'+(r.reps>10?' · estimation moins fiable au-delà de 10 reps':'')}}
 function renderCard(slot){const id=selected(current,slot),c=catalog[id],r=get(current,id);const card=document.createElement('section');card.className='exercise'+(r.done?' done':'');
- card.innerHTML=(slot.key==='choice'?'<div class="eyebrow" style="margin-bottom:6px">Choisir un seul atelier</div><div class="choice">'+slot.options.map(o=>'<button data-choice="'+o+'" class="'+(o===id?'active':'')+'" aria-pressed="'+(o===id)+'">'+(o==='judo'?'Judo':'Circuit 1 h')+'</button>').join('')+'</div>':'')+
+ card.innerHTML=(slot.key==='choice'?'<div class="eyebrow" style="margin-bottom:6px">Choisir un seul atelier</div><div class="choice">'+slot.options.map(o=>'<button data-choice="'+o+'" class="'+(o===id?'active':'')+'" aria-pressed="'+(o===id)+'">'+(o==='judo'?'Judo':'Endurance')+'</button>').join('')+'</div>':'')+
  '<div class="exercise-top"><input type="checkbox" class="check" aria-label="Valider '+ESC(c.name)+'" '+(r.done?'checked':'')+'><div class="info"><div class="eyebrow">'+ESC(c.group)+'</div><h3>'+ESC(c.name)+'</h3></div><button class="graphbutton" data-graph>▥ Graphique</button></div>'+
  (c.detail?'<div class="detail">'+ESC(c.detail)+'</div>':'')+lastMarkup(current,id)+metricFields(id,r)+'<label class="note">Commentaire<textarea data-field="note" maxlength="20000" placeholder="Séries, charge, sensations, détails…">'+ESC(r.note)+'</textarea></label>';
  const d=current;estimate(card,r);
