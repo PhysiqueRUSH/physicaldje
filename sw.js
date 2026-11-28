@@ -1,4 +1,4 @@
-const CACHE = 'physicaldje-v1.0.0';
+const CACHE = 'physicaldje-v1.1.0';
 const ROOT = new URL('./', self.location.href);
 const SHELL = ['./','./index.html','./manifeste.json','./icon.svg'].map(p => new URL(p, ROOT).href);
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
