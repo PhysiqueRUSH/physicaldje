@@ -9,23 +9,23 @@
 </style>
 </head>
 <body>
-<header><div><div class="eyebrow">Préparation physique personnelle</div><h1>physical<span>dje</span></h1><small>84 jours • 12 semaines • v1.0.0</small></div><button id="settingsBtn" aria-label="Réglages">⚙ Réglages</button></header>
+<header><div><div class="eyebrow">Préparation physique personnelle</div><h1>physical<span>dje</span></h1><small>84 jours • 12 semaines • v1.1.0</small></div><button id="settingsBtn" aria-label="Réglages">⚙ Réglages</button></header>
 <main>
 <div id="storageWarning" class="warn" role="alert"></div>
 <section class="panel summary" aria-label="Progression">
 <div><div class="eyebrow">Ateliers validés</div><div id="total" class="big"></div><div class="bar"><span id="totalBar"></span></div></div>
 <div><div class="eyebrow">Journées complètes</div><div id="daysDone" class="big"></div><div class="bar"><span id="daysBar"></span></div></div>
 </section>
-<section class="panel"><div class="nav"><button id="prevWeek" aria-label="Semaine précédente">‹</button><select id="week" aria-label="Semaine"></select><button id="nextWeek" aria-label="Semaine suivante">›</button></div><div class="weekdays" id="weekdays"></div><div id="weekSummary" class="status" style="margin-top:8px"></div></section>
+<section class="panel"><div class="nav" style="margin-bottom:9px"><label for="cycle" class="eyebrow">Cycle</label><select id="cycle" aria-label="Cycle de 12 semaines"></select></div><div class="nav"><button id="prevWeek" aria-label="Semaine précédente">‹</button><select id="week" aria-label="Semaine"></select><button id="nextWeek" aria-label="Semaine suivante">›</button></div><div class="weekdays" id="weekdays"></div><div id="weekSummary" class="status" style="margin-top:8px"></div></section>
 <div class="dayheading"><div><div class="eyebrow" id="dayMeta"></div><h2 id="dayTitle"></h2></div><button id="today">Aujourd'hui</button></div>
 <div class="status" id="dayProgress"></div><div class="bar" style="margin:6px 0 14px"><span id="dayBar"></span></div>
-<div id="workouts"></div><div class="status" id="saveStatus" aria-live="polite"></div>
+<div id="workouts"></div><section id="cycleEnd" class="panel hidden"><h3>Fin du cycle de 12 semaines</h3><p class="muted">Repars à J1 avec des cases vierges. Toutes tes performances, notes et validations précédentes restent consultables.</p><button id="newCycle" class="primary" style="width:100%">Commencer le cycle suivant →</button></section><div class="status" id="saveStatus" aria-live="polite"></div>
 </main>
 <nav class="footer"><button id="prevDay">‹ Jour précédent</button><button id="allGraphs">▥ Progression</button><button id="nextDay" class="primary">Jour suivant ›</button></nav>
 <dialog id="graphDialog"><div class="dialoghead"><h2>Progression</h2><button data-close="graphDialog" aria-label="Fermer">✕</button></div><div class="stack"><label>Exercice / atelier<select id="graphExercise"></select></label><label>Indicateur<select id="graphMetric"></select></label></div><div id="graphContent"></div></dialog>
 <dialog id="settingsDialog"><div class="dialoghead"><h2>Réglages</h2><button data-close="settingsDialog" aria-label="Fermer">✕</button></div><div class="stack">
-<label>Date du premier lundi<input id="startDate" type="date"></label><button id="setDate" class="primary">Appliquer la date de départ</button>
-<small>Les données restent associées aux numéros de jours. Changer la date décale leur calendrier.</small><button id="installBtn" class="hidden">Installer l'application</button>
+<label>Date du premier jour<input id="startDate" type="date"></label><button id="setDate" class="primary">Appliquer la date de départ</button>
+<small>La date de départ est modifiable avant les premières saisies. Les cycles suivants durent 84 jours et s’enchaînent sans effacer les performances.</small><button id="installBtn" class="hidden">Installer l'application</button>
 <button id="export">Exporter une sauvegarde JSON</button><button id="import">Restaurer une sauvegarde JSON</button><input id="importFile" class="hidden" type="file" accept=".json,application/json">
 <small>Les données sont privées et conservées sur cet appareil dans le navigateur. Elles ne sont pas synchronisées avec GitHub. Exporte régulièrement une sauvegarde.</small><div id="offlineStatus" class="status"></div></div></dialog>
 <script>
@@ -55,37 +55,61 @@ cardio('judo','Judo','Randoris','Entraînement judo : renseigne un nombre de ran
 cardio('circuit','Circuit 1 heure','Répétitions','60″ effort / 30″ récupération × 10 pour chacun des 4 ateliers : Farmer Carry / SLED push / A-B Arms / Burpees. Total : 40 intervalles, 60 minutes.');
 cardio('kb','Circuit Kettlebells 20′','Tours','20 minutes : nombre de tours, répétitions ou autre indicateur constant.');
 const ids=Object.keys(catalog);
-const plan=Array.from({length:DAYS},(_,d)=>{
+function schedule(d,start){
+ const weekday=(parseDate(start).getDay()+6+d)%7;
  const big=large[d%3],arm=arms[d%2];
  const slots=[big[Math.floor(d/3)%big.length],arm[Math.floor(d/2)%arm.length],...daily.map(a=>a[d%a.length])].map(id=>({key:id,options:[id]}));
- if([0,3].includes(d%7))slots.push({key:'tabata',options:['tabata']});
- if([1,4].includes(d%7))slots.push({key:'choice',options:['judo','circuit']});
- if([2,5].includes(d%7))slots.push({key:'kb',options:['kb']});
+ if([0,3].includes(weekday))slots.push({key:'tabata',options:['tabata']});
+ if([1,4].includes(weekday))slots.push({key:'choice',options:['judo','circuit']});
+ if([2,5].includes(weekday))slots.push({key:'kb',options:['kb']});
  return slots;
-});
-const TOTAL=plan.reduce((n,p)=>n+p.length,0);
+}
+const TOTAL=492;
+let plan=[];
+function rebuildPlan(){plan=Array.from({length:state.cycles*DAYS},(_,d)=>schedule(d,state.start))}
+const cycleOf=d=>Math.floor(d/DAYS), dayOf=d=>d%DAYS, dayLabel=d=>'C'+(cycleOf(d)+1)+' · J'+(dayOf(d)+1);
 function iso(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function parseDate(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const d=new Date(s+'T12:00:00');return Number.isFinite(+d)&&iso(d)===s?d:null}
-function firstMonday(){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+(8-d.getDay())%7);return iso(d)}
+const FIRST_START='2026-11-28';
 function dateFor(d){const t=parseDate(state.start);t.setDate(t.getDate()+d);return t}
 function dayText(d){return dateFor(d).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}
-function todayIndex(){const now=new Date(),s=parseDate(state.start);return Math.max(0,Math.min(83,Math.round((Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-Date.UTC(s.getFullYear(),s.getMonth(),s.getDate()))/86400000)))}
-function empty(){return {version:1,start:firstMonday(),selected:null,choices:{},records:{}}}
+function todayIndex(){const now=new Date(),s=parseDate(state.start);return Math.max(0,Math.min(state.cycles*DAYS-1,Math.round((Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-Date.UTC(s.getFullYear(),s.getMonth(),s.getDate()))/86400000)))}
+function empty(){return {version:2,start:FIRST_START,cycles:1,selected:null,choices:{},records:{},legacy:[]}}
 const units=['Répétitions','Tours','Randoris','Mètres','Kilomètres','Calories','Watts','Secondes','Minutes','Autre'];
 const number=v=>v!==null&&v!==''&&v!==undefined&&Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
+function cleanRecord(r,id){
+ return {done:r.done===true,mode:r.mode==='max'&&catalog[id].kind==='strength'?'max':'count',value:number(r.value),load:number(r.load),reps:number(r.reps),unit:units.includes(r.unit)?r.unit:catalog[id].unit,custom:typeof r.custom==='string'?r.custom.slice(0,60):'',note:typeof r.note==='string'?r.note.slice(0,20000):''}
+}
 function clean(raw){
- if(!raw||raw.version!==1||!parseDate(raw.start)||parseDate(raw.start).getDay()!==1||!raw.records||typeof raw.records!=='object')throw Error('Sauvegarde non reconnue.');
- const out=empty();out.start=raw.start;out.selected=Number.isInteger(raw.selected)&&raw.selected>=0&&raw.selected<84?raw.selected:null;
- for(let d=0;d<DAYS;d++){
-  if(plan[d].some(s=>s.key==='choice')&&['judo','circuit'].includes(raw.choices?.[d]))out.choices[d]=raw.choices[d];
-  for(const slot of plan[d])for(const id of slot.options){const k=d+'|'+id,r=raw.records[k];if(!r||typeof r!=='object')continue;
-    out.records[k]={done:r.done===true,mode:r.mode==='max'&&catalog[id].kind==='strength'?'max':'count',value:number(r.value),load:number(r.load),reps:number(r.reps),unit:units.includes(r.unit)?r.unit:catalog[id].unit,custom:typeof r.custom==='string'?r.custom.slice(0,60):'',note:typeof r.note==='string'?r.note.slice(0,20000):''};
+ if(!raw||![1,2].includes(raw.version)||!parseDate(raw.start)||!raw.records||typeof raw.records!=='object')throw Error('Sauvegarde non reconnue.');
+ const out=empty();
+ if(raw.version===1){
+  // Le premier planning débutait un lundi. Conserver les éventuelles saisies
+  // avec leur date d'origine plutôt que les déplacer vers un autre exercice.
+  for(const [key,r] of Object.entries(raw.records)){
+   const [s,id]=key.split('|'),d=Number(s);
+   if(!Number.isInteger(d)||d<0||d>=DAYS||!Object.hasOwn(catalog,id)||!r||typeof r!=='object')continue;
+   const rec=cleanRecord(r,id);if(!hasData(rec))continue;
+   const t=parseDate(raw.start);t.setDate(t.getDate()+d);
+   out.legacy.push({id,date:iso(t),label:'Ancien planning · J'+(d+1),r:rec});
   }
+  return out;
  }
+ if(!Number.isSafeInteger(raw.cycles)||raw.cycles<1||raw.cycles>1000)throw Error('Nombre de cycles invalide.');
+ out.start=raw.start;out.cycles=raw.cycles;
+ out.selected=Number.isInteger(raw.selected)&&raw.selected>=0&&raw.selected<out.cycles*DAYS?raw.selected:null;
+ for(const [key,r] of Object.entries(raw.records)){
+  const [s,id]=key.split('|'),d=Number(s);
+  if(!Number.isInteger(d)||d<0||d>=out.cycles*DAYS||!Object.hasOwn(catalog,id)||!r||typeof r!=='object'||!schedule(d,out.start).some(slot=>slot.options.includes(id)))continue;
+  out.records[d+'|'+id]=cleanRecord(r,id);
+ }
+ for(const [key,id] of Object.entries(raw.choices||{})){const d=Number(key);if(Number.isInteger(d)&&d>=0&&d<out.cycles*DAYS&&['judo','circuit'].includes(id)&&schedule(d,out.start).some(s=>s.key==='choice'))out.choices[d]=id}
+ if(Array.isArray(raw.legacy))for(const item of raw.legacy){if(item&&Object.hasOwn(catalog,item.id)&&parseDate(item.date)&&item.r&&typeof item.r==='object')out.legacy.push({id:item.id,date:item.date,label:String(item.label||'Ancien planning').slice(0,100),r:cleanRecord(item.r,item.id)})}
  return out
 }
-let state=empty();
-try{const raw=localStorage.getItem(KEY);if(raw)state=clean(JSON.parse(raw))}catch(e){$('storageWarning').textContent='Sauvegarde locale illisible ou indisponible. Les nouvelles saisies risquent de ne pas être conservées.'}
+let state=empty(),migrated=false;
+try{const raw=localStorage.getItem(KEY);if(raw){const parsed=JSON.parse(raw);state=clean(parsed);migrated=parsed.version===1}}catch(e){$('storageWarning').textContent='Sauvegarde locale illisible ou indisponible. Exporte tes données si possible.'}
+rebuildPlan();
 let current=state.selected??todayIndex();
 function save(){state.selected=current;try{localStorage.setItem(KEY,JSON.stringify(state));$('saveStatus').textContent='Enregistré sur cet appareil • '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});$('storageWarning').textContent=''}catch(e){$('storageWarning').textContent='Échec de la sauvegarde locale : exporte tes données avant de quitter.'}}
 function get(d,id){return state.records[d+'|'+id]||{done:false,mode:'count',value:null,load:null,reps:null,unit:catalog[id].unit,custom:'',note:''}}
@@ -98,9 +122,9 @@ function maxOf(r){const l=number(r.load),p=number(r.reps);if(l===null||l<=0||p==
 function metric(r){if(r.mode==='max')return '1RM estimé (kg)';return r.unit==='Autre'?(r.custom.trim()||'Autre'):(r.unit||'Nombre')}
 function valueOf(r){return r.mode==='max'?maxOf(r):number(r.value)}
 function hasData(r){return r.done||r.note.trim()||valueOf(r)!==null||(r.mode==='max'&&(r.load!==null||r.reps!==null))}
-function previous(d,id){for(let i=d-1;i>=0;i--){const r=get(i,id);if(hasData(r))return {d:i,r}}return null}
+function previous(d,id){for(let i=d-1;i>=0;i--){const r=get(i,id);if(hasData(r))return {d:i,r,label:dayLabel(i),date:dayText(i)}}const old=state.legacy.filter(x=>x.id===id&&hasData(x.r)).sort((a,b)=>a.date.localeCompare(b.date)).at(-1);return old?{r:old.r,label:old.label,date:parseDate(old.date).toLocaleDateString('fr-FR')}:null}
 function describe(r){const v=valueOf(r);const result=v===null?'':fmt(v)+' '+metric(r);const details=r.mode==='max'&&(r.load!==null||r.reps!==null)?' • '+(r.load===null?'?':fmt(r.load))+' kg × '+(r.reps===null?'?':fmt(r.reps))+' reps':'';return (result+details).replace(/^ • /,'')+(r.note?(result||details?'\n':'')+r.note:'')||'Atelier validé'}
-function lastMarkup(d,id){const p=previous(d,id);return p?'<div class="history"><strong>Dernière séance · J'+(p.d+1)+' · '+ESC(dayText(p.d))+'</strong>\n'+ESC(describe(p.r))+'</div>':'<div class="detail">Première séance de cet exercice.</div>'}
+function lastMarkup(d,id){const p=previous(d,id);return p?'<div class="history"><strong>Dernière séance · '+ESC(p.label)+' · '+ESC(p.date)+'</strong>\n'+ESC(describe(p.r))+'</div>':'<div class="detail">Première séance de cet exercice.</div>'}
 function metricFields(id,r){const c=catalog[id];const max=r.mode==='max';return '<div class="fields">'+(c.kind==='strength'?'<label class="wide">Type de performance<select data-field="mode"><option value="count" '+(!max?'selected':'')+'>Nombre / répétitions</option><option value="max" '+(max?'selected':'')+'>1RM théorique (charge × répétitions)</option></select></label>':'')+(max?
  '<label>Charge utilisée (kg)<input data-field="load" type="number" inputmode="decimal" min="0" step="any" value="'+ESC(r.load??'')+'" placeholder="kg"></label><label>Répétitions · série 1<input data-field="reps" type="number" inputmode="numeric" min="1" step="1" value="'+ESC(r.reps??'')+'" placeholder="reps"></label><div class="estimated wide" data-estimate></div>':
  '<label>Performance<input data-field="value" type="number" min="0" step="any" inputmode="decimal" value="'+ESC(r.value??'')+'" placeholder="Nombre"></label><label>Unité<select data-field="unit">'+units.map(u=>'<option '+(r.unit===u?'selected':'')+'>'+ESC(u)+'</option>').join('')+'</select></label>'+(r.unit==='Autre'?'<label class="wide">Nom de l’indicateur<input data-field="custom" maxlength="60" value="'+ESC(r.custom)+'" placeholder="Ex. points"></label>':''))+'</div>'}
@@ -117,18 +141,38 @@ function renderCard(slot){const id=selected(current,slot),c=catalog[id],r=get(cu
  return card
 }
 function refreshProgress(){
- const total=plan.reduce((n,_,d)=>n+doneCount(d),0),days=plan.filter((_,d)=>complete(d)).length,w=Math.floor(current/7);
+ const offset=cycleOf(current)*DAYS,dsCycle=Array.from({length:DAYS},(_,i)=>offset+i),total=dsCycle.reduce((n,d)=>n+doneCount(d),0),days=dsCycle.filter(complete).length,w=Math.floor(current/7);
  $('total').textContent=total+' / '+TOTAL;$('totalBar').style.width=100*total/TOTAL+'%';$('daysDone').textContent=days+' / 84';$('daysBar').style.width=100*days/84+'%';
- $('weekdays').replaceChildren(...Array.from({length:7},(_,i)=>{const d=w*7+i,b=document.createElement('button');b.className=(d===current?'active ':'')+(complete(d)?'complete':'');b.innerHTML=names[i].slice(0,2)+'<b>'+dateFor(d).getDate()+'</b><span>'+doneCount(d)+'/'+plan[d].length+'</span>';b.setAttribute('aria-label',names[i]+' jour '+(d+1));b.setAttribute('aria-pressed',String(d===current));b.onclick=()=>go(d);return b}));
+ $('weekdays').replaceChildren(...Array.from({length:7},(_,i)=>{const d=w*7+i,b=document.createElement('button');b.className=(d===current?'active ':'')+(complete(d)?'complete':'');b.innerHTML=names[(dateFor(d).getDay()+6)%7].slice(0,2)+'<b>'+dateFor(d).getDate()+'</b><span>'+doneCount(d)+'/'+plan[d].length+'</span>';b.setAttribute('aria-label',names[(dateFor(d).getDay()+6)%7]+' jour '+(dayOf(d)+1));b.setAttribute('aria-pressed',String(d===current));b.onclick=()=>go(d);return b}));
  const ds=Array.from({length:7},(_,i)=>w*7+i),a=ds.reduce((n,d)=>n+doneCount(d),0),b=ds.reduce((n,d)=>n+plan[d].length,0);
  $('weekSummary').textContent=a+' / '+b+' ateliers cette semaine · '+ds.filter(complete).length+' / 7 journées complètes';
  $('dayProgress').textContent=doneCount(current)+' / '+plan[current].length+' ateliers validés';$('dayBar').style.width=100*doneCount(current)/plan[current].length+'%';
 }
-function render(){const w=Math.floor(current/7);$('week').value=w;$('dayMeta').textContent='Semaine '+(w+1)+' / 12 · Jour '+(current+1)+' / 84';$('dayTitle').textContent=names[current%7]+' '+dayText(current);$('prevWeek').disabled=w===0;$('nextWeek').disabled=w===11;$('prevDay').disabled=current===0;$('nextDay').disabled=current===83;$('workouts').replaceChildren(...plan[current].map(renderCard));refreshProgress()}
-function go(d){current=Math.max(0,Math.min(83,d));save();render();window.scrollTo(0,0)}
+function render(){
+ const c=cycleOf(current),w=Math.floor(dayOf(current)/7);
+ $('cycle').replaceChildren(...Array.from({length:state.cycles},(_,i)=>new Option('Cycle '+(i+1)+' · '+dateFor(i*DAYS).toLocaleDateString('fr-FR'),i)));
+ $('cycle').value=c;$('week').value=w;
+ $('dayMeta').textContent='Cycle '+(c+1)+' · Semaine '+(w+1)+' / 12 · Jour '+(dayOf(current)+1)+' / 84';
+ $('dayTitle').textContent=names[(dateFor(current).getDay()+6)%7]+' '+dayText(current);
+ $('prevWeek').disabled=w===0;$('nextWeek').disabled=w===11;$('prevDay').disabled=current===0;$('nextDay').disabled=current===plan.length-1;
+ $('cycleEnd').classList.toggle('hidden',current!==plan.length-1);
+ $('workouts').replaceChildren(...plan[current].map(renderCard));refreshProgress()
+}
+function go(d){current=Math.max(0,Math.min(plan.length-1,d));save();render();window.scrollTo(0,0)}
 for(let i=0;i<12;i++)$('week').add(new Option('Semaine '+(i+1),i));
-$('week').onchange=e=>go(Number(e.target.value)*7+current%7);$('prevWeek').onclick=()=>go(current-7);$('nextWeek').onclick=()=>go(current+7);$('prevDay').onclick=()=>go(current-1);$('nextDay').onclick=()=>go(current+1);$('today').onclick=()=>go(todayIndex());
-function allRecords(id){const a=[];for(let d=0;d<DAYS;d++){const r=get(d,id);if(hasData(r))a.push({d,r,v:valueOf(r),m:metric(r)})}return a}
+$('cycle').onchange=e=>go(Number(e.target.value)*DAYS);
+$('week').onchange=e=>go(cycleOf(current)*DAYS+Number(e.target.value)*7+current%7);
+$('prevWeek').onclick=()=>go(current-7);$('nextWeek').onclick=()=>go(current+7);$('prevDay').onclick=()=>go(current-1);$('nextDay').onclick=()=>go(current+1);$('today').onclick=()=>go(todayIndex());
+$('newCycle').onclick=()=>{
+ if(current!==plan.length-1)return;
+ const next=plan.length;
+ if(!confirm('Créer le cycle '+(state.cycles+1)+' à partir du '+dayText(next)+' ? Tes anciennes données seront conservées.'))return;
+ state.cycles++;rebuildPlan();go(next);
+};
+function allRecords(id){
+ const a=state.legacy.filter(x=>x.id===id&&hasData(x.r)).sort((a,b)=>a.date.localeCompare(b.date)).map(x=>({r:x.r,v:valueOf(x.r),m:metric(x.r),label:x.label,date:parseDate(x.date).toLocaleDateString('fr-FR')}));
+ for(let d=0;d<plan.length;d++){const r=get(d,id);if(hasData(r))a.push({d,r,v:valueOf(r),m:metric(r),label:dayLabel(d),date:dayText(d)})}return a
+}
 for(const id of ids)$('graphExercise').add(new Option(catalog[id].group+' · '+catalog[id].name,id));
 function showGraph(id){if(id)$('graphExercise').value=id;refreshMetrics();if(!$('graphDialog').open)$('graphDialog').showModal()}
 function refreshMetrics(){const id=$('graphExercise').value,old=$('graphMetric').value,metrics=[...new Set(allRecords(id).filter(a=>a.v!==null).map(a=>a.m))];$('graphMetric').replaceChildren(...(metrics.length?metrics:[catalog[id].unit]).map(m=>new Option(m,m)));if(metrics.includes(old))$('graphMetric').value=old;drawGraph()}
@@ -137,20 +181,21 @@ function drawGraph(){
  let chart='';
  if(a.length){
  const vals=a.map(x=>x.v),low=Math.min(...vals),high=Math.max(...vals),range=high-low||Math.max(1,Math.abs(high)*.1),y0=Math.max(0,low-range*.15),y1=high+range*.15||1;
- const W=600,H=235,L=58,R=20,T=15,B=35,x=d=>L+(W-L-R)*d/83,y=v=>T+(H-T-B)*(y1-v)/(y1-y0||1);
- const ys=Array.from({length:5},(_,i)=>y0+(y1-y0)*i/4),xs=[0,13,27,41,55,69,83];
+ const W=600,H=235,L=58,R=20,T=15,B=35,x=i=>L+(W-L-R)*i/Math.max(1,a.length-1),y=v=>T+(H-T-B)*(y1-v)/(y1-y0||1);
+ const ys=Array.from({length:5},(_,i)=>y0+(y1-y0)*i/4),xs=[...new Set(Array.from({length:Math.min(7,a.length)},(_,i)=>Math.round(i*(a.length-1)/Math.max(1,Math.min(7,a.length)-1))))];
  chart='<div class="stats" style="margin-top:12px"><div class="stat"><small>Première</small><b>'+fmt(vals[0])+'</b></div><div class="stat"><small>Dernière</small><b>'+fmt(vals.at(-1))+'</b></div><div class="stat"><small>Meilleure</small><b>'+fmt(high)+'</b></div><div class="stat"><small>Évolution</small><b>'+(vals.at(-1)-vals[0]>0?'+':'')+fmt(vals.at(-1)-vals[0])+'</b></div></div>'+
- '<svg class="chart" viewBox="0 0 600 235" role="img" aria-label="Évolution de '+ESC(m)+'">'+ys.map(v=>'<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(L-7)+'" y="'+(y(v)+4)+'" text-anchor="end">'+fmt(v)+'</text>').join('')+xs.map(d=>'<text x="'+x(d)+'" y="'+(H-12)+'" text-anchor="middle">J'+(d+1)+'</text>').join('')+'<polyline points="'+a.map(p=>x(p.d)+','+y(p.v)).join(' ')+'"/>'+a.map(p=>'<circle cx="'+x(p.d)+'" cy="'+y(p.v)+'" r="4"><title>J'+(p.d+1)+' : '+fmt(p.v)+' '+ESC(m)+'</title></circle>').join('')+'</svg><small>'+a.length+' mesure(s) · '+ESC(m)+' · axe horizontal : jours du programme</small>';
+ '<svg class="chart" viewBox="0 0 600 235" role="img" aria-label="Évolution de '+ESC(m)+'">'+ys.map(v=>'<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(L-7)+'" y="'+(y(v)+4)+'" text-anchor="end">'+fmt(v)+'</text>').join('')+xs.map(d=>'<text x="'+x(d)+'" y="'+(H-12)+'" text-anchor="middle" >S'+(d+1)+'</text>').join('')+'<polyline points="'+a.map((p,i)=>x(i)+','+y(p.v)).join(' ')+'"/>'+a.map((p,i)=>'<circle cx="'+x(i)+'" cy="'+y(p.v)+'" r="4"><title>'+ESC(p.label)+' · '+ESC(p.date)+' : '+fmt(p.v)+' '+ESC(m)+'</title></circle>').join('')+'</svg><small>'+a.length+' mesure(s) · '+ESC(m)+' · axe horizontal : séances enregistrées, tous cycles</small>';
  }else chart='<p class="muted">Aucune performance numérique pour cet indicateur. Les commentaires restent visibles dans l’historique.</p>';
- el.innerHTML=chart+'<h3 style="margin-top:15px">Historique des séances</h3><ul class="records">'+(all.length?all.slice().reverse().map(p=>'<li><strong>J'+(p.d+1)+' · '+ESC(dayText(p.d))+(p.r.done?' · ✓':'')+'</strong>\n'+ESC(describe(p.r))+'</li>').join(''):'<li class="muted">Aucune séance enregistrée.</li>')+'</ul>';
+ el.innerHTML=chart+'<h3 style="margin-top:15px">Historique des séances</h3><ul class="records">'+(all.length?all.slice().reverse().map(p=>'<li><strong>'+ESC(p.label)+' · '+ESC(p.date)+(p.r.done?' · ✓':'')+'</strong>\n'+ESC(describe(p.r))+'</li>').join(''):'<li class="muted">Aucune séance enregistrée.</li>')+'</ul>';
 }
 $('allGraphs').onclick=()=>showGraph();$('graphExercise').onchange=refreshMetrics;$('graphMetric').onchange=drawGraph;
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());
 $('settingsBtn').onclick=()=>{$('startDate').value=state.start;$('settingsDialog').showModal()};
-$('setDate').onclick=()=>{const d=parseDate($('startDate').value);if(!d||d.getDay()!==1){alert('Choisis un lundi.');return}if(iso(d)!==state.start&&Object.keys(state.records).length&&!confirm('Décaler les dates de toutes les journées enregistrées ?'))return;state.start=iso(d);current=todayIndex();save();render();$('settingsDialog').close()};
+$('setDate').onclick=()=>{const d=parseDate($('startDate').value);if(!d){alert('Choisis une date valide.');return}if(iso(d)!==state.start&&(Object.values(state.records).some(hasData)||state.cycles>1)){alert('La date ne peut plus être modifiée après des saisies ou la création d’un autre cycle, pour préserver le calendrier.');return}if(iso(d)!==state.start){state.start=iso(d);state.records={};state.choices={};rebuildPlan()}current=todayIndex();save();render();$('settingsDialog').close()};
 $('export').onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.href=url;a.download='physicaldje-'+iso(new Date())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
-$('import').onclick=()=>$('importFile').click();$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const next=clean(JSON.parse(await f.text()));if(confirm('Remplacer les données locales par cette sauvegarde ?')){state=next;current=state.selected??todayIndex();save();render();$('settingsDialog').close()}}catch(err){alert('Import impossible : '+err.message)}finally{e.target.value=''}};
+$('import').onclick=()=>$('importFile').click();$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const next=clean(JSON.parse(await f.text()));if(confirm('Remplacer les données locales par cette sauvegarde ?')){state=next;rebuildPlan();current=state.selected??todayIndex();save();render();$('settingsDialog').close()}}catch(err){alert('Import impossible : '+err.message)}finally{e.target.value=''}};
 let installPrompt;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('installBtn').classList.remove('hidden')});$('installBtn').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('installBtn').classList.add('hidden')}};
 if('serviceWorker' in navigator&&location.protocol!=='file:'){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>$('offlineStatus').textContent='Mode hors connexion prêt après le premier chargement.').catch(()=>$('offlineStatus').textContent='Mode hors connexion indisponible. Utilise une adresse HTTPS.') }else $('offlineStatus').textContent='Le mode hors connexion nécessite un hébergement HTTPS.';
+if(migrated)save();
 render();
 </script></body></html>
